@@ -803,7 +803,7 @@ async function guardarEdicionRapida(e) {
             idOrigen: _campoTarea(tarea, "idOrigen", "origen"),
             idSolicitante: _campoTarea(tarea, "idSolicitante", "solicitante"),
             etiquetas: etiquetasFinal,
-            fecha_solicitud: _campoTarea(tarea, "fecha_solicitud", "fechaSolicitud"),
+            fecha_solicitud: convertirAFechaInput(_campoTarea(tarea, "fecha_solicitud", "fechaSolicitud")),
 
             imagenBase64: "",
             mimeType: "",
