@@ -1807,6 +1807,7 @@ function actualizarInfoAdministrativa(tarea) {
     const contEtiquetas = document.getElementById("info_etiquetas_container");
     contEtiquetas.innerHTML = "";
 
+    
     //v45 ->>
     if (esAdmin) {
         // Admin: checks activables (btn-outline-secondary gestiona solo el estado checked/unchecked)
@@ -1820,7 +1821,6 @@ function actualizarInfoAdministrativa(tarea) {
                     <i class="bi bi-tag"></i> ${n.id}
                 </label>`;
         });
-    }
     //<--v45
     } else {
         // Técnico: badges estáticas con lo guardado (como la versión anterior)
