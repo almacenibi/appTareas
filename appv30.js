@@ -8,13 +8,16 @@ let rolValidado = null;
 let modoEdicionId = null;
 let origenNavegacion = 'list-section'; // Recordará de dónde venimos v17
 
-// --- 1. NAVEGACIÓN Y CARGA INICIAL ---
+// --- 1. NAVEGACIÓN Y CARGA INICIAL v46---
 function navegarA(idSeccion) {
     document.querySelectorAll('.app-section').forEach(el => el.style.display = 'none');
     document.getElementById(idSeccion).style.display = 'block';
     if(idSeccion !== 'login-section' && idSeccion !== 'loading') {
         document.getElementById('user-header').style.display = 'block';
     }
+    // Expandir contenedor solo en vista calendario
+    const appCont = document.querySelector('.app-container');
+    if (appCont) appCont.classList.toggle('calendar-wide', idSeccion === 'calendario-section');
 }
 
 document.addEventListener("DOMContentLoaded", function() {
@@ -659,18 +662,20 @@ function prepararEdicion(idTarea, origen = 'list-section') {
     document.querySelector("#form-section .card-title").innerText = "Modificar Parte";
     document.getElementById("btnEnviarParte").innerHTML = '<i class="bi bi-arrow-repeat"></i> Actualizar Parte';
     
-    // Botón volver inteligente
+    // Botón volver inteligente v46
     const btnVolver = document.querySelector("#form-section .btn-outline-secondary");
     if (btnVolver) {
         if (origen === 'informes-section') {
             btnVolver.innerHTML = '<i class="bi bi-arrow-left"></i> Volver a Informes';
             btnVolver.setAttribute("onclick", "limpiarFormulario(); navegarA('informes-section')");
+        } else if (origen === 'calendario-section') {
+            btnVolver.innerHTML = '<i class="bi bi-arrow-left"></i> Volver al Calendario';
+            btnVolver.setAttribute("onclick", "limpiarFormulario(); renderizarCalendario(); navegarA('calendario-section')");
         } else {
             btnVolver.innerHTML = '<i class="bi bi-arrow-left"></i> Volver al Listado';
             btnVolver.setAttribute("onclick", "limpiarFormulario(); navegarA('list-section')");
         }
     }
-
     // ⚡ v32: MOSTRAR INFORMACIÓN ADMINISTRATIVA (si hay datos)
     actualizarInfoAdministrativa(tarea);
 
@@ -1112,6 +1117,9 @@ function enviarAlBackend(payload, btn, textoOriginalBtn) {
                     if (typeof origenNavegacion !== 'undefined' && origenNavegacion === 'informes-section') {
                         generarInforme();
                         navegarA('informes-section');
+                    } else if (typeof origenNavegacion !== 'undefined' && origenNavegacion === 'calendario-section') {
+                        if (typeof renderizarCalendario === 'function') renderizarCalendario();
+                        navegarA('calendario-section');
                     } else {
                         cargarListadoTareas();
                         navegarA('list-section');
