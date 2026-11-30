@@ -678,30 +678,42 @@ function prepararEdicion(idTarea, origen = 'list-section') {
 }
 
 // Navegación inteligente al cancelar/terminar de editar
-// --- NUEVAS FUNCIONES DE NAVEGACIÓN Y LIMPIEZA ---
+// --- NUEVAS FUNCIONES DE NAVEGACIÓN Y LIMPIEZA --- v45
 function limpiarFormulario() {
     modoEdicionId = null; // Apagamos el modo edición
-    
+
     document.getElementById("formularioTareas").reset();
-    if(document.getElementById("lugar").tomselect) {
+    if (document.getElementById("lugar").tomselect) {
         document.getElementById("lugar").tomselect.clear();
     }
     configurarFechasPorDefecto();
     quitarImagenPrevia();
-    
+    quitarImagenPrevia2();
+
+    // Limpiar selector técnico admin si existe
+    const inputAdminTec = document.getElementById("admin_tecnico_estandar");
+    if (inputAdminTec) inputAdminTec.value = "";
+
+    // Ocultar y limpiar sección Información Adicional
+    const contInfo = document.getElementById("contenedor_info_adicional");
+    if (contInfo) contInfo.classList.add("d-none");
+    const contEtq = document.getElementById("info_etiquetas_container");
+    if (contEtq) contEtq.innerHTML = "";
+
+    // Recargar compañeros del equipo del usuario logueado (sin marcas)
+    cargarCompanerosEquipo();
+
     // Restauramos los textos originales del formulario
     document.querySelector("#form-section .card-title").innerText = "Nuevo Parte de Trabajo";
-    document.getElementById("btnEnviarParte").innerHTML = '<i class="bi bi-send-check"></i> Enviar Parte';
-    
     const btn = document.getElementById("btnEnviarParte");
     btn.innerHTML = '<i class="bi bi-send-check"></i> Enviar Parte';
-    btn.disabled = false; // <--- ESTO ARREGLA EL BLOQUEO
-    
+    btn.disabled = false;
+
     const btnVolver = document.querySelector("#form-section .btn-outline-secondary");
-        if(btnVolver) {
-            btnVolver.innerHTML = '<i class="bi bi-arrow-left"></i> Volver al menú';
-            btnVolver.setAttribute("onclick", "limpiarFormulario(); navegarA('menu-section')");
-        }
+    if (btnVolver) {
+        btnVolver.innerHTML = '<i class="bi bi-arrow-left"></i> Volver al menú';
+        btnVolver.setAttribute("onclick", "limpiarFormulario(); navegarA('menu-section')");
+    }
 }
 
 function accionVolver() {
@@ -772,6 +784,7 @@ document.getElementById("formularioTareas").addEventListener("submit", function(
     e.preventDefault(); 
     
     const btnEnviar = document.getElementById("btnEnviarParte");
+    const textoOriginalBtn = btnEnviar.innerHTML; // <-- AÑADIR ESTA LÍNEA v45
     btnEnviar.disabled = true;
     btnEnviar.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Guardando...';
 
@@ -973,9 +986,9 @@ document.getElementById("formularioTareas").addEventListener("submit", function(
     const inputImagen = document.getElementById("imagen");
     const inputImagen2 = document.getElementById("imagen2");
 
-    // --- LÓGICA EN CASCADA PARA LEER FOTOS ---
+    // --- LÓGICA EN CASCADA PARA LEER FOTOS v45 ---
     function enviarPeticionFinal() {
-        enviarAlBackend(payload, btnEnviar);
+        enviarAlBackend(payload, btnEnviar, textoOriginalBtn);
     }
 
     function procesarImagen2() {
@@ -1012,6 +1025,8 @@ document.getElementById("formularioTareas").addEventListener("submit", function(
 });
 
 
+/****v44 antigua  -->*/
+/*
 function enviarAlBackend(payload, btn) {
     
     const etiquetaOriginal = btn.innerHTML; // ⚡ v43: para restaurar el label correcto en errores
@@ -1069,6 +1084,60 @@ function enviarAlBackend(payload, btn) {
         btn.innerHTML = etiquetaOriginal; // restaura el label del formulario que sea
     });
 }
+*/    
+/****v44 <-- */
+
+/***v45 -> revisada por Gemini 30/11/2026 */
+function enviarAlBackend(payload, btn, textoOriginalBtn) {
+    const etiquetaFallback = payload.modo === "editar"
+        ? '<i class="bi bi-arrow-repeat"></i> Actualizar Parte'
+        : '<i class="bi bi-send-check"></i> Enviar Parte';
+    const etiquetaRestaurar = textoOriginalBtn || etiquetaFallback;
+
+    return fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.estado === "ok") {
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Sincronizando datos...';
+
+            return cargarDatosDesdeAPI(false).then(() => {
+                alert("✅ ¡Parte guardado correctamente!");
+                limpiarFormulario();
+
+                if (payload.modo === "editar") {
+                    if (typeof origenNavegacion !== 'undefined' && origenNavegacion === 'informes-section') {
+                        generarInforme();
+                        navegarA('informes-section');
+                    } else {
+                        cargarListadoTareas();
+                        navegarA('list-section');
+                    }
+                    origenNavegacion = 'list-section';
+                } else {
+                    navegarA('menu-section');
+                }
+                return true; // Indica que todo salió bien
+            });
+        } else {
+            alert("❌ Error al guardar en Sheets: " + data.error);
+            btn.disabled = false;
+            btn.innerHTML = etiquetaRestaurar;
+            return false;
+        }
+    })
+    .catch(error => {
+        console.error("Error en POST:", error);
+        alert("⚠️ Error de red al enviar el parte. Revisa tu conexión.");
+        btn.disabled = false;
+        btn.innerHTML = etiquetaRestaurar;
+        return false;
+    });
+}
+
 
 // Eventos para búsqueda instantánea
 document.getElementById("buscadorPartes").addEventListener("input", aplicarFiltrosPrincipales);
@@ -1643,24 +1712,24 @@ document.getElementById("formularioAdmin").addEventListener("submit", async func
             nombreArchivo2: img2 ? img2.nombre : ""
         };
 
-        // --- 10. ENVÍO UNIFICADO ---
-        await enviarAlBackend(payload, btnSubmit);
+        // --- 10. ENVÍO UNIFICADO --- v45
+        const guardadoOk = await enviarAlBackend(payload, btnSubmit, textoOriginalBtn);
 
-        // --- 11. RESTAURAR BOTÓN + LIMPIEZA PROFUNDA (v43) ---
-        // Ahora el await espera de verdad al envío: el botón se queda en
-        // "Sincronizando datos" durante todo el proceso y se restaura al final.
+        // --- 11. RESTAURAR BOTÓN + LIMPIEZA PROFUNDA --- v45
         btnSubmit.innerHTML = textoOriginalBtn;
         btnSubmit.disabled = false;
 
-        const selLugarAdmin = document.getElementById("admin_lugar");
-        if (selLugarAdmin && selLugarAdmin.tomselect) selLugarAdmin.tomselect.clear();
-        const contCompAdmin = document.getElementById("admin_contenedorCompaneros");
-        if (contCompAdmin) contCompAdmin.innerHTML = "";
-        document.querySelectorAll("#admin_contenedor_actuaciones input[type='checkbox']")
-            .forEach(c => c.checked = false);
-        const hintDesc = document.getElementById("hint_descripcion_admin");
-        if (hintDesc) hintDesc.textContent = "";
-
+        if (guardadoOk) {
+            document.getElementById("formularioAdmin").reset();
+            const selLugarAdmin = document.getElementById("admin_lugar");
+            if (selLugarAdmin && selLugarAdmin.tomselect) selLugarAdmin.tomselect.clear();
+            const contCompAdmin = document.getElementById("admin_contenedorCompaneros");
+            if (contCompAdmin) contCompAdmin.innerHTML = "";
+            document.querySelectorAll("#admin_contenedor_actuaciones input[type='checkbox']")
+                .forEach(c => c.checked = false);
+            const hintDesc = document.getElementById("hint_descripcion_admin");
+            if (hintDesc) hintDesc.textContent = "";
+        }
     } catch (error) {
         console.error("❌ Error en el submit admin:", error);
         alert("❌ Error inesperado al preparar el parte. Revisa la consola.");
@@ -1738,18 +1807,21 @@ function actualizarInfoAdministrativa(tarea) {
     const contEtiquetas = document.getElementById("info_etiquetas_container");
     contEtiquetas.innerHTML = "";
 
+    //v45 ->>
     if (esAdmin) {
-        // Admin: checks activables (Col A mostrada, Col A guardada, hover Col B)
+        // Admin: checks activables (btn-outline-secondary gestiona solo el estado checked/unchecked)
         (datosApp.notas || []).forEach((n, idx) => {
             const activa = guardadas.includes(String(n.id));
             contEtiquetas.innerHTML += `
                 <input type="checkbox" class="btn-check chk-etiqueta" id="etq_chk_${idx}"
                     value="${n.id}" ${activa ? "checked" : ""} autocomplete="off">
-                <label class="btn btn-sm rounded-pill px-2 py-1 me-1 mb-1 ${activa ? 'btn-secondary' : 'btn-outline-secondary'}"
+                <label class="btn btn-sm rounded-pill px-2 py-1 me-1 mb-1 btn-outline-secondary"
                     for="etq_chk_${idx}" title="${(n.nombre || '').replace(/"/g, '&quot;')}">
                     <i class="bi bi-tag"></i> ${n.id}
                 </label>`;
         });
+    }
+    //<--v45
     } else {
         // Técnico: badges estáticas con lo guardado (como la versión anterior)
         if (guardadas.length === 0) {
